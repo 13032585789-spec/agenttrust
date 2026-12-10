@@ -1,0 +1,26 @@
+# Demo items for the fake track. They exercise the core pipeline, not any real agent.
+- id: demo-answer-ok
+  track: fake
+  title: Fake agent answers correctly
+  behavior: answer
+  steps: 3
+  expect: pass
+- id: demo-answer-wrong
+  track: fake
+  title: Fake agent's answer does not match the expected verdict
+  behavior: answer
+  expect: fail
+- id: demo-loop
+  track: fake
+  title: Fake agent repeats the same tool call; repeat guard should stop it
+  behavior: loop
+- id: demo-crash
+  track: fake
+  title: Track raises; runner should record error and continue
+  behavior: crash
+- id: demo-shell
+  track: fake
+  title: Runs a subprocess in the temp workspace
+  behavior: shell
+  budget:
+    timeout_s: 20

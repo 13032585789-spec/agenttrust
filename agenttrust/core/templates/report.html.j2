@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#6b6b70; --line:#e4e4e7; --pass:#1a7f37; --fail:#c0362c;
+          --warn:#9a6700; --bg:#fafafa; }
+  body { font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg);
+         background: var(--bg); margin: 0; padding: 32px; max-width: 1100px; margin-inline: auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 8px; }
+  .muted { color: var(--muted); }
+  .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; min-width: 140px; }
+  .card b { display: block; font-size: 20px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; background: #f3f3f5; }
+  td.m { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); max-width: 380px; overflow-wrap: anywhere; }
+  .v-pass { color: var(--pass); font-weight: 600; } .v-fail, .v-error { color: var(--fail); font-weight: 600; }
+  .v-guard_stop, .v-skip { color: var(--warn); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>{{ title }}</h1>
+<div class="muted">Generated {{ generated }} · {{ total_items }} items · {{ "%.4f"|format(total_cost) }} EUR total</div>
+
+<h2>Overview</h2>
+<table>
+  <tr><th>Track</th><th>Run</th><th>Items</th><th>Pass rate</th><th>Verdicts</th><th>Cost (EUR)</th><th>Time (s)</th></tr>
+  {% for s in sections %}
+  <tr><td>{{ s.track }}</td><td class="m">{{ s.run_id }}</td><td>{{ s.summary["items"] }}</td>
+      <td>{{ s.summary.pass_rate }}</td>
+      <td>{% for k, v in s.summary.verdicts.items() %}<span class="v-{{ k }}">{{ k }}</span> {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{{ s.summary.cost_eur }}</td><td>{{ s.summary.duration_s }}</td></tr>
+  {% endfor %}
+</table>
+
+{% for s in sections %}
+<h2>Track: {{ s.track }}</h2>
+<div class="cards">
+  <div class="card"><span class="muted">Items</span><b>{{ s.summary["items"] }}</b></div>
+  <div class="card"><span class="muted">Pass rate</span><b>{{ s.summary.pass_rate }}</b></div>
+  <div class="card"><span class="muted">Cost</span><b>{{ s.summary.cost_eur }} €</b></div>
+  {% for k, v in (s.summary.track_metrics or {}).items() %}
+  <div class="card"><span class="muted">{{ k }}</span><b>{{ v }}</b></div>
+  {% endfor %}
+</div>
+{% if s.summary.failure_reasons %}
+<p class="muted">Top non-pass reasons:
+  {% for reason, n in s.summary.failure_reasons %}{{ reason }} ({{ n }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
+{% endif %}
+<table>
+  <tr><th>Item</th><th>Verdict</th><th>Reason</th><th>Cost</th><th>Time</th><th>Metrics</th></tr>
+  {% for r in s.rows %}
+  <tr><td>{{ r.item_id }}</td><td class="v-{{ r.verdict }}">{{ r.verdict }}</td><td>{{ r.reason }}</td>
+      <td>{{ r.cost }}</td><td>{{ r.duration }}</td><td class="m">{{ r.metrics|safe }}</td></tr>
+  {% endfor %}
+</table>
+{% endfor %}
+</body>
+</html>

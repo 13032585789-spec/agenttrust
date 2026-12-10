@@ -1,0 +1,6 @@
+# Copy to config/prices.yaml and fill in real prices (EUR per million tokens)
+# from the provider's pricing page. core.llm refuses to call a real model that
+# has no entry here, so every run is cost-accounted.
+# example-model-id:
+#   input_per_mtok: 0.0
+#   output_per_mtok: 0.0
