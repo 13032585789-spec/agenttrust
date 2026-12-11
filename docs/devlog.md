@@ -46,10 +46,13 @@ Template:
 - What AI got wrong, and how it was found:
   - wrote invalid YAML (`[]` inside a flow mapping) in a task file; found by the first CLI run,
     which also showed the CLI printed a raw traceback -> CLI now reports schema errors cleanly.
+  - hidden tests ran with `python -I`, which hides user-site packages: on Xinran's laptop
+    (pytest installed with `pip --user`) every task became `tests_error: No module named pytest`.
+    Found on the first local run; switched to `python -E` with a clean cwd.
   - `--all` failed when run outside the repo after the verify track existed; caught by an
     existing core test.
 - Design decisions to be able to explain:
-  - why hidden tests run with `python -I`, our own ini and `--noconftest` (agent can plant
+  - why hidden tests run with `python -E` + clean cwd, our own ini and `--noconftest` (agent can plant
     conftest.py / sitecustomize.py to fake a pass; test_planted_conftest_cannot_fake_a_pass)
   - why test names carry requirement ids (per-requirement failure analysis, M4 missing-requirement report)
   - why oracle/noop validation (a benchmark whose tests are wrong or vacuous measures nothing)

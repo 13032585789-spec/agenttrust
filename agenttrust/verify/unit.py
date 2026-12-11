@@ -2,9 +2,12 @@
 
 Hardened against an agent that games the tests:
 - hidden tests live outside the workspace and are copied in only after the agent stops
-- ``python -I`` (no PYTHONPATH / user site / cwd on sys.path at startup, so a planted
-  sitecustomize.py does not run) and our own ini file via ``-c`` (agent's
-  pytest.ini / pyproject settings are ignored)
+- ``python -E`` with cwd set to a fresh temp dir: PYTHONPATH and other PYTHON* env vars
+  are ignored and the workspace is not on sys.path at startup, so a planted
+  sitecustomize.py does not run. The workspace is added later by our own ini file
+  (``-c``), so the agent's pytest.ini / pyproject settings are ignored too.
+  (Not ``-I``: it also hides user-site packages, so pytest installed with
+  ``pip --user`` disappears; found when running on a real laptop.)
 - ``--noconftest`` so a conftest.py written by the agent cannot patch the tests
 - results come from the JUnit XML we write to a temp dir, not from exit codes
 
@@ -85,7 +88,7 @@ def run_hidden_tests(workspace: Path, hidden_dir: Path, timeout_s: float = 60) -
         ini = tmp / "pytest.ini"
         ini.write_text(f"[pytest]\npythonpath = {workspace}\naddopts = -p no:cacheprovider\n")
         junit = tmp / "junit.xml"
-        cmd = [sys.executable, "-I", "-m", "pytest", str(tests), "-c", str(ini),
+        cmd = [sys.executable, "-E", "-m", "pytest", str(tests), "-c", str(ini),
                "--rootdir", str(tmp), "--noconftest", "-q", f"--junitxml={junit}",
                "--import-mode=importlib"]
         try:
