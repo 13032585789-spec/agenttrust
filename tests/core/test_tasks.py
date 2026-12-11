@@ -62,3 +62,8 @@ def test_duplicate_ids(tmp_path):
 def test_missing_path(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_items(tmp_path / "nope.yaml")
+
+
+def test_item_remembers_its_file(tmp_path):
+    p = write(tmp_path, "task.yaml", "id: a\ntrack: verify\n")
+    assert load_items(p)[0].path == p.resolve()
