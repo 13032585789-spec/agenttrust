@@ -102,3 +102,14 @@ def test_run_budget_stops_and_skips_rest():
 
 def test_get_track_registry():
     assert get_track("fake").name == "fake"
+
+
+def test_options_reach_context():
+    got = {}
+
+    def fn(item, ctx):
+        got.update(ctx.options)
+        return Outcome("pass")
+
+    run_track(EchoTrack(fn), items(1), Store(":memory:"), options={"agent": "oracle"})
+    assert got == {"agent": "oracle"}

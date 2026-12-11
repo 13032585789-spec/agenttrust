@@ -34,6 +34,7 @@ class Item:
     budget: dict[str, float] = field(default_factory=dict)
     data: dict[str, Any] = field(default_factory=dict)
     source: str = ""
+    path: Path | None = None  # YAML file the item came from (for task-relative assets)
 
 
 def _check_type(where: str, key: str, value: Any, expected: type) -> None:
@@ -43,7 +44,8 @@ def _check_type(where: str, key: str, value: Any, expected: type) -> None:
         )
 
 
-def validate(raw: Any, where: str, required: dict[str, type] | None = None) -> Item:
+def validate(raw: Any, where: str, required: dict[str, type] | None = None,
+             path: Path | None = None) -> Item:
     if not isinstance(raw, dict):
         raise TaskSchemaError(f"{where}: item must be a mapping")
     for key, typ in {**COMMON_FIELDS, **(required or {})}.items():
@@ -76,6 +78,7 @@ def validate(raw: Any, where: str, required: dict[str, type] | None = None) -> I
         budget=dict(budget),
         data={k: v for k, v in raw.items() if k not in known},
         source=where,
+        path=path,
     )
 
 
@@ -107,7 +110,7 @@ def load_items(
             continue
         raws = doc if isinstance(doc, list) else [doc]
         for i, raw in enumerate(raws):
-            item = validate(raw, f"{f}[{i}]", required)
+            item = validate(raw, f"{f}[{i}]", required, path=f.resolve())
             if track and item.track != track:
                 continue
             if item.id in seen:

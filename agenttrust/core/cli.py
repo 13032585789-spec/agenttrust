@@ -29,6 +29,21 @@ def _llm_factory(args):
     return make
 
 
+def _parse_opts(pairs: list[str] | None) -> dict[str, str]:
+    opts = {}
+    for p in pairs or []:
+        key, sep, val = p.partition("=")
+        if not sep or not key:
+            raise SystemExit(f"error: --opt expects KEY=VALUE, got '{p}'")
+        opts[key] = val
+    return opts
+
+
+def _print_result(r) -> None:
+    turns = r.metrics.get("turns", 0)
+    print(f"  {r.item_id:<28} {r.verdict:<10} {r.duration:6.1f}s  turns={turns:<3} {r.reason[:60]}")
+
+
 def _run_one(name: str, items_path: str, args, store: Store) -> int:
     try:
         track = get_track(name)
@@ -44,7 +59,7 @@ def _run_one(name: str, items_path: str, args, store: Store) -> int:
     limits = Limits(timeout_s=args.timeout, max_turns=args.max_turns, max_cost_eur=args.item_budget)
     s = run_track(track, items, store, limits=limits, concurrency=args.concurrency,
                   run_budget_eur=args.budget, llm_factory=_llm_factory(args),
-                  on_result=lambda r: print(f"  {r.item_id:<32} {r.verdict:<10} {r.reason[:60]}"))
+                  options=_parse_opts(args.opt), on_result=_print_result)
     print(f"[done] {s.track} run={s.run_id} items={s.n_items} {s.counts} "
           f"cost={s.cost_eur:.4f} EUR time={s.duration_s:.1f}s")
     if s.budget_exhausted:
@@ -113,6 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--provider", choices=["fake", "anthropic", "none"], default="fake")
         sp.add_argument("--model", default="fake-model")
         sp.add_argument("--prices", default="config/prices.yaml")
+        sp.add_argument("--opt", action="append", metavar="KEY=VAL",
+                        help="track option, repeatable (e.g. --opt agent=oracle)")
 
     r = sub.add_parser("run", help="run a track over its items")
     r.add_argument("--track", choices=sorted(TRACK_MODULES))

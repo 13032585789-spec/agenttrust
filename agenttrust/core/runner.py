@@ -48,6 +48,7 @@ class Context:
     workspace: Path
     guard: Guard
     llm: LLMClient | None = None
+    options: dict[str, str] = field(default_factory=dict)  # from --opt KEY=VAL
 
     def run_cmd(self, cmd: Sequence[str], **kw: Any) -> subprocess.CompletedProcess:
         """Run a subprocess inside the workspace, killed when the item's time runs out."""
@@ -101,12 +102,13 @@ def run_track(
     llm_factory: Callable[[], LLMClient] | None = None,
     keep_workspaces: bool = False,
     on_result: Callable[[Result], None] | None = None,
+    options: dict[str, str] | None = None,
 ) -> RunSummary:
     limits = limits or Limits()
     ledger = CostLedger(run_budget_eur)
     run_id = store.start_run(track.name, {
         "limits": limits.__dict__, "concurrency": concurrency,
-        "run_budget_eur": run_budget_eur, "n_items": len(items),
+        "run_budget_eur": run_budget_eur, "n_items": len(items), "options": options or {},
     })
     t0 = time.monotonic()
     exhausted = {"flag": False}
@@ -117,7 +119,7 @@ def run_track(
                           reason="run budget exhausted; stopped to ask before spending more")
         ws = Path(tempfile.mkdtemp(prefix=f"at-{item.id}-"))
         guard = Guard(limits.merged(item.budget), ledger=ledger)
-        ctx = Context(item, ws, guard, llm_factory() if llm_factory else None)
+        ctx = Context(item, ws, guard, llm_factory() if llm_factory else None, dict(options or {}))
         start = time.monotonic()
         try:
             out = track.evaluate(item, ctx)
