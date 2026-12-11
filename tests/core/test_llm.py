@@ -86,3 +86,31 @@ def test_guard_charged_per_call():
     c.complete("a", guard=g)
     with pytest.raises(BudgetTripped):
         c.complete("b", guard=g)
+
+
+def test_ollama_provider_against_stub_server():
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from agenttrust.core.llm import OllamaProvider
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["content-length"])))
+            assert body["messages"][0]["role"] == "system"
+            out = json.dumps({"message": {"content": '{"tool": "finish"}'},
+                              "prompt_eval_count": 12, "eval_count": 5}).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(out)
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    c = LLMClient(OllamaProvider(f"http://127.0.0.1:{srv.server_port}"), "qwen2.5-coder:7b")
+    comp = c.complete("hi", system="sys")
+    srv.shutdown()
+    assert comp.text == '{"tool": "finish"}' and comp.usage.output_tokens == 5 and comp.cost_eur == 0

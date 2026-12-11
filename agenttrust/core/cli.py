@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from .guards import Limits
-from .llm import AnthropicProvider, FakeProvider, LLMClient, load_prices
+from .llm import AnthropicProvider, FakeProvider, LLMClient, OllamaProvider, load_prices
 from .report import render
 from .runner import TRACK_MODULES, get_track, run_track
 from .store import Store
@@ -23,7 +23,8 @@ def _llm_factory(args):
     prices = load_prices(args.prices) if Path(args.prices).exists() else {}
 
     def make() -> LLMClient:
-        provider = FakeProvider() if args.provider == "fake" else AnthropicProvider()
+        provider = {"fake": FakeProvider, "anthropic": AnthropicProvider,
+                    "ollama": OllamaProvider}[args.provider]()
         return LLMClient(provider, args.model, prices)
 
     return make
@@ -132,7 +133,7 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--timeout", type=float, default=300.0, help="per-item seconds")
         sp.add_argument("--max-turns", type=int, default=50)
         sp.add_argument("--limit", type=int, default=0, help="only the first N items")
-        sp.add_argument("--provider", choices=["fake", "anthropic", "none"], default="fake")
+        sp.add_argument("--provider", choices=["fake", "anthropic", "ollama", "none"], default="fake")
         sp.add_argument("--model", default="fake-model")
         sp.add_argument("--prices", default="config/prices.yaml")
         sp.add_argument("--opt", action="append", metavar="KEY=VAL",

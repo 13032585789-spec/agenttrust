@@ -123,6 +123,32 @@ class AnthropicProvider:
         return text, Usage(u.get("input_tokens", 0), u.get("output_tokens", 0))
 
 
+class OllamaProvider:
+    """Local model served by Ollama (free, no API key). Default http://localhost:11434."""
+
+    def __init__(self, base_url: str | None = None, timeout_s: float = 600):
+        self.base_url = (base_url or os.environ.get("OLLAMA_HOST", "http://localhost:11434")).rstrip("/")
+        if not self.base_url.startswith("http"):
+            self.base_url = "http://" + self.base_url
+        self.timeout_s = timeout_s
+
+    def complete(self, messages, model, system, max_tokens, temperature):
+        msgs = ([{"role": "system", "content": system}] if system else []) + list(messages)
+        body = {"model": model, "messages": msgs, "stream": False,
+                "options": {"temperature": temperature, "num_predict": max_tokens}}
+        req = urllib.request.Request(f"{self.base_url}/api/chat", data=json.dumps(body).encode(),
+                                     method="POST", headers={"content-type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                data = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            raise ProviderError(f"ollama HTTP {e.code}: {e.read()[:200]!r}", retryable=e.code >= 500) from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise ProviderError(f"ollama not reachable at {self.base_url}: {e}", retryable=False) from e
+        text = data.get("message", {}).get("content", "")
+        return text, Usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))
+
+
 _FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)```", re.DOTALL)
 
 
@@ -168,7 +194,7 @@ class LLMClient:
     n_calls: int = 0
 
     def _price(self) -> Price:
-        if isinstance(self.provider, FakeProvider) and self.model not in self.prices:
+        if isinstance(self.provider, (FakeProvider, OllamaProvider)) and self.model not in self.prices:
             return Price(0.0, 0.0)
         if self.model not in self.prices:
             raise ProviderError(
