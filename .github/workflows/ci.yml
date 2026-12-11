@@ -21,3 +21,7 @@ jobs:
           agenttrust run --track fake
           agenttrust report --tracks fake
           test -s results/report.html
+      - name: Benchmark self-check (verify track, reference agents)
+        run: |
+          agenttrust run --track verify --opt agent=oracle
+          agenttrust run --track verify --opt agent=noop

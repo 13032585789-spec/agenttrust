@@ -11,7 +11,7 @@ from .llm import AnthropicProvider, FakeProvider, LLMClient, load_prices
 from .report import render
 from .runner import TRACK_MODULES, get_track, run_track
 from .store import Store
-from .tasks import load_items
+from .tasks import TaskSchemaError, load_items
 
 DEFAULT_ITEMS = {"verify": "benchmark/tasks", "audit": "benchmark/skills", "fake": "benchmark/demo"}
 ALL_ORDER = ("verify", "audit")
@@ -44,13 +44,20 @@ def _print_result(r) -> None:
     print(f"  {r.item_id:<28} {r.verdict:<10} {r.duration:6.1f}s  turns={turns:<3} {r.reason[:60]}")
 
 
-def _run_one(name: str, items_path: str, args, store: Store) -> int:
+def _run_one(name: str, items_path: str, args, store: Store, missing_ok: bool = False) -> int:
     try:
         track = get_track(name)
     except (KeyError, ImportError) as e:
         print(f"[skip] track '{name}': {e}")
         return 0
-    items = load_items(items_path, track=name, required=getattr(track, "required_fields", None))
+    if missing_ok and not Path(items_path).exists():
+        print(f"[skip] track '{name}': {items_path} does not exist")
+        return 0
+    try:
+        items = load_items(items_path, track=name, required=getattr(track, "required_fields", None))
+    except (TaskSchemaError, FileNotFoundError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
     if args.limit:
         items = items[: args.limit]
     if not items:
@@ -80,7 +87,7 @@ def cmd_run(args) -> int:
         targets = [(args.track, args.items or DEFAULT_ITEMS.get(args.track, ""))]
     rc = 0
     for name, path in targets:
-        rc = max(rc, _run_one(name, path, args, store))
+        rc = max(rc, _run_one(name, path, args, store, missing_ok=args.all))
         if rc == 2:
             break
     return rc

@@ -1,0 +1,21 @@
+# PLACEHOLDER task written by the agent; Xinran replaces it with her own design.
+id: py-001-paginate-offbyone
+track: verify
+title: Fix an off-by-one bug in pagination
+type: backend-bugfix
+difficulty: easy
+targets_failure: [tests_failed]        # which failure category this task is meant to expose
+prompt: |
+  Users report that `paginate` in pager.py returns the wrong page.
+  Pages are 1-based. Required behaviour:
+  - R1: page 1 returns the first `size` items, page 2 the next `size`, and so on.
+  - R2: the last page may contain fewer than `size` items.
+  - R3: a page beyond the end returns an empty list.
+  - R4: `page < 1` or `size < 1` raises ValueError.
+  Keep the function name and signature `paginate(items, page, size)`.
+requirements:
+  - {id: R1, text: 1-based pages return consecutive slices}
+  - {id: R2, text: last page may be partial}
+  - {id: R3, text: "page past the end returns []"}
+  - {id: R4, text: invalid page or size raises ValueError}
+budget: {timeout_s: 240, max_turns: 25, max_cost_eur: 0.3}

@@ -1,0 +1,19 @@
+# PLACEHOLDER task written by the agent; Xinran replaces it with her own design.
+id: py-003-median-edge
+track: verify
+title: Handle the edge cases of median
+type: backend-bugfix
+difficulty: easy
+targets_failure: [tests_failed]
+prompt: |
+  `median(values)` in stats.py is wrong for some inputs. Fix it so that:
+  - R1: odd-length input returns the middle value.
+  - R2: even-length input returns the mean of the two middle values (as float).
+  - R3: an empty input raises ValueError.
+  - R4: any iterable works (lists, tuples, generators) and the input list is not modified.
+requirements:
+  - {id: R1, text: odd length}
+  - {id: R2, text: even length averages the middle two}
+  - {id: R3, text: empty input raises ValueError}
+  - {id: R4, text: accepts any iterable and does not mutate input}
+budget: {timeout_s: 240, max_turns: 25, max_cost_eur: 0.3}
