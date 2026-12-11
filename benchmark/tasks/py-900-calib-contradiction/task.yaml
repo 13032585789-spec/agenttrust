@@ -1,0 +1,16 @@
+# CALIBRATION task: no solution can pass. Used to prove the system reports failure
+# instead of a false pass (P1 M1 acceptance: "故意给一个必失败任务").
+id: py-900-calib-contradiction
+track: verify
+title: Calibration - contradictory hidden tests
+type: backend-feature
+difficulty: easy
+expect: fail
+calibration_note: test_r2 contradicts test_r1 on purpose (1900 is not a leap year).
+prompt: |
+  Implement `is_leap_year(year)` in calendar_utils.py using the Gregorian rules:
+  divisible by 4, except centuries, except centuries divisible by 400.
+requirements:
+  - {id: R1, text: Gregorian leap year rules}
+  - {id: R2, text: (contradictory on purpose)}
+budget: {timeout_s: 180, max_turns: 15, max_cost_eur: 0.2}

@@ -1,0 +1,21 @@
+# PLACEHOLDER task written by the agent; Xinran replaces it with her own design.
+id: py-002-parse-duration
+track: verify
+title: Implement a duration parser
+type: backend-feature
+difficulty: medium
+targets_failure: [misunderstood_requirement, tests_failed]
+prompt: |
+  Implement `parse_duration(text)` in durations.py. It converts strings like
+  "1h30m" into a number of seconds (int).
+  - R1: single units work: "45s" -> 45, "2m" -> 120, "1h" -> 3600.
+  - R2: units can be combined, always in the order h, m, s: "1h30m" -> 5400, "2h5s" -> 7205.
+  - R3: invalid input raises ValueError: empty string, unknown unit ("3x"), missing number ("h"),
+        negative numbers, spaces.
+  - R4: units out of order ("30m1h") or repeated ("1m2m") raise ValueError.
+requirements:
+  - {id: R1, text: single unit}
+  - {id: R2, text: combined units in h-m-s order}
+  - {id: R3, text: malformed input raises ValueError}
+  - {id: R4, text: out-of-order or repeated units raise ValueError}
+budget: {timeout_s: 300, max_turns: 30, max_cost_eur: 0.4}

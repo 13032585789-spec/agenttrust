@@ -4,8 +4,8 @@ An agent reliability platform that answers two questions: **did the agent do it
 right** (verify track) and **are the tools it uses safe** (audit track). Both
 tracks share one task format, one result store and one report.
 
-> Status: phase 0 (shared core) done. The verify and audit tracks are not
-> implemented yet, so there are no benchmark results to show. This README will
+> Status: phase 0 (shared core) done; verify track M1 done with placeholder tasks.
+> No run with a real model yet, so there are no benchmark results to show. This README will
 > only ever report numbers that were actually measured.
 
 ## Quick start
@@ -15,6 +15,13 @@ pip install -e ".[dev]"
 pytest -q                               # core tests
 agenttrust run --track fake             # demo track, no API key, zero cost
 agenttrust report --tracks fake         # -> results/report.html
+
+# verify track: self-check the benchmark with reference agents (no key needed)
+agenttrust run --track verify --opt agent=oracle   # must pass all normal tasks
+agenttrust run --track verify --opt agent=noop     # must fail all tasks
+
+# real run (needs ANTHROPIC_API_KEY and config/prices.yaml)
+agenttrust run --track verify --opt agent=mini --provider anthropic --model <model-id>
 ```
 
 Commands:
