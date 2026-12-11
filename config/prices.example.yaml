@@ -1,6 +1,12 @@
-# Copy to config/prices.yaml and fill in real prices (EUR per million tokens)
-# from the provider's pricing page. core.llm refuses to call a real model that
-# has no entry here, so every run is cost-accounted.
-# example-model-id:
-#   input_per_mtok: 0.0
-#   output_per_mtok: 0.0
+# Copy to config/prices.yaml. EUR per million tokens. core.llm refuses to call a model
+# that has no entry here. Values below are the USD list prices used as EUR (1 USD < 1 EUR,
+# so this slightly overestimates cost, which is the safe direction for budgets).
+# Source: Anthropic API pricing (platform.claude.com/docs/en/about-claude/pricing),
+# checked 2026-12-11. Haiku 5.5 is tiered: these rates apply to prompts up to 100k
+# tokens; above that they are 5x. MiniAgent prompts stay far below 100k.
+claude-haiku-5-5:
+  input_per_mtok: 0.10
+  output_per_mtok: 0.50
+claude-sonnet-5-5:
+  input_per_mtok: 2.00
+  output_per_mtok: 10.00
