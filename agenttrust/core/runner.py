@@ -37,7 +37,9 @@ TRACK_MODULES = {
 
 @dataclass
 class Outcome:
-    verdict: str  # pass | fail | error | skip   (guard_stop is set by the runner)
+    # pass | fail | error | skip, or guard_stop when the track caught a GuardTripped itself
+    # to keep partial metrics (otherwise the runner sets guard_stop and keeps only the reason)
+    verdict: str
     metrics: dict[str, Any] = field(default_factory=dict)
     reason: str = ""
 
@@ -123,8 +125,11 @@ def run_track(
         start = time.monotonic()
         try:
             out = track.evaluate(item, ctx)
-            guard.check_time()
+            if out.verdict != "guard_stop":  # a track may report its own guard stop with metrics
+                guard.check_time()
             verdict, metrics, reason = out.verdict, out.metrics, out.reason
+            if ledger.spent_eur > ledger.cap_eur:
+                exhausted["flag"] = True
         except GuardTripped as g:
             verdict, metrics, reason = "guard_stop", {"guard": g.reason}, str(g)
             if ledger.spent_eur > ledger.cap_eur:
