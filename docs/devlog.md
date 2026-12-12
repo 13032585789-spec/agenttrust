@@ -56,3 +56,11 @@ Template:
     conftest.py / sitecustomize.py to fake a pass; test_planted_conftest_cannot_fake_a_pass)
   - why test names carry requirement ids (per-requirement failure analysis, M4 missing-requirement report)
   - why oracle/noop validation (a benchmark whose tests are wrong or vacuous measures nothing)
+
+## 2026-12-12 [verify] first real-model run (qwen2.5-coder:7b via Ollama, Xinran's laptop)
+- Result: 0/3 normal tasks passed; 1 fail (infrastructure, see below), 3 guard_stop
+  (1 repeat_action, 2 max_turns); calibration task stopped by max_turns. Cost 0 (local model).
+- Bug found: py-001 was `tests_error` from the anyio pytest plugin installed globally on the
+  laptop; it auto-loaded into the hidden-test run. That is an infrastructure failure, not an
+  agent failure. Fix: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, and keep SYSTEMROOT/TEMP so Python
+  starts on Windows.

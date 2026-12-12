@@ -16,6 +16,7 @@ Test names map to requirements: ``test_r2_...`` checks requirement R2 of task.ya
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -24,6 +25,13 @@ import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _os_env() -> dict[str, str]:
+    """Minimal env that still lets Windows start Python (SYSTEMROOT is required there)."""
+    keep = ("PATH", "SYSTEMROOT", "TEMP", "TMP")
+    return {k: os.environ[k] for k in keep if k in os.environ}
+
 
 _REQ_RE = re.compile(r"^test_(r\d+)_", re.IGNORECASE)
 
@@ -93,8 +101,11 @@ def run_hidden_tests(workspace: Path, hidden_dir: Path, timeout_s: float = 60) -
                "--import-mode=importlib"]
         try:
             proc = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout_s,
-                                  env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
-                                       "PYTHONDONTWRITEBYTECODE": "1"})
+                                  env={**_os_env(), "LANG": "C.UTF-8",
+                                       "PYTHONDONTWRITEBYTECODE": "1",
+                                       # third-party plugins in the host site-packages
+                                       # (e.g. anyio) must not affect grading
+                                       "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"})
         except subprocess.TimeoutExpired:
             return UnitResult(collection_error=f"hidden tests timed out after {timeout_s}s")
         if not junit.exists():
