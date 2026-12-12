@@ -113,3 +113,20 @@ def test_options_reach_context():
 
     run_track(EchoTrack(fn), items(1), Store(":memory:"), options={"agent": "oracle"})
     assert got == {"agent": "oracle"}
+
+
+def test_track_can_report_guard_stop_with_metrics():
+    from agenttrust.core.guards import GuardTripped
+
+    def fn(item, ctx):
+        try:
+            while True:
+                ctx.guard.turn("same")
+        except GuardTripped as g:
+            return Outcome("guard_stop", {"files_changed": 2}, reason=f"aborted:{g.reason}")
+
+    s = Store(":memory:")
+    summary = run_track(EchoTrack(fn), items(1), s)
+    r = s.results(run_id=summary.run_id)[0]
+    assert r.verdict == "guard_stop" and r.reason == "aborted:repeat_action"
+    assert r.metrics["files_changed"] == 2 and r.metrics["turns"] == 3
