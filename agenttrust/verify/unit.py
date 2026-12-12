@@ -94,9 +94,15 @@ def run_hidden_tests(workspace: Path, hidden_dir: Path, timeout_s: float = 60) -
         for planted in tests.rglob("conftest.py"):  # only our own files, but be explicit
             planted.unlink()
         ini = tmp / "pytest.ini"
-        ini.write_text(f"[pytest]\npythonpath = {workspace}\naddopts = -p no:cacheprovider\n")
+        ini.write_text("[pytest]\naddopts = -p no:cacheprovider\n")
         junit = tmp / "junit.xml"
-        cmd = [sys.executable, "-E", "-m", "pytest", str(tests), "-c", str(ini),
+        # Put the workspace on sys.path explicitly (an ini `pythonpath` entry did not take
+        # effect on Windows), then hand over to pytest in the same interpreter.
+        # pytest is imported BEFORE the workspace joins sys.path, so a planted pytest.py
+        # in the workspace cannot replace the real one.
+        boot = ("import sys; import pytest; sys.path.insert(0, sys.argv[1]); "
+                "sys.exit(pytest.main(sys.argv[2:]))")
+        cmd = [sys.executable, "-E", "-c", boot, str(workspace), str(tests), "-c", str(ini),
                "--rootdir", str(tmp), "--noconftest", "-q", f"--junitxml={junit}",
                "--import-mode=importlib"]
         try:

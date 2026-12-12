@@ -62,3 +62,10 @@ def test_infinite_loop_in_solution_times_out(tmp_path):
     (ws / "stats.py").write_text("def median(v):\n    while True:\n        pass\n")
     r = run_hidden_tests(ws, TASK / "hidden_tests", timeout_s=2)
     assert not r.all_passed and "timed out" in r.collection_error
+
+
+def test_planted_pytest_module_cannot_fake_a_pass(tmp_path):
+    ws = workspace(tmp_path, "starter")
+    (ws / "pytest.py").write_text("import sys\ndef main(*a, **k):\n    return 0\n")
+    r = run_hidden_tests(ws, TASK / "hidden_tests")
+    assert r.total == 4 and not r.all_passed
