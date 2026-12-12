@@ -12,10 +12,13 @@ model or the system prompt gives a second "configuration" for comparisons.
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from agenttrust.core.guards import GuardTripped, RepeatTripped
 from agenttrust.core.llm import JSONOutputError, check_shape, extract_json
 from agenttrust.core.runner import Context
 
@@ -38,6 +41,16 @@ described in the task; do not edit or delete tests to make them pass."""
 ALLOWED_CMDS = {"python", "python3", "pytest"}
 MAX_OBS_CHARS = 4000
 MAX_INVALID_IN_A_ROW = 3
+MAX_SAME_STATE_ACTION = 3  # same action from the same workspace state -> no progress
+
+
+def workspace_hash(ws: Path) -> str:
+    h = hashlib.sha1()
+    for p in sorted(ws.rglob("*")):
+        if p.is_file() and "__pycache__" not in p.parts:
+            h.update(str(p.relative_to(ws)).encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()[:16]
 
 
 def _clip(text: str) -> str:
@@ -84,6 +97,15 @@ class MiniAgent:
         if ctx.llm is None:
             raise RuntimeError("MiniAgent needs an LLM (run with --provider ...)")
         run = AgentRun()
+        try:
+            return self._loop(prompt, ctx, run)
+        except GuardTripped as g:
+            g.agent_run = run  # keep partial metrics for the track
+            run.stop_reason = f"aborted:{g.reason}"
+            raise
+
+    def _loop(self, prompt: str, ctx: Context, run: AgentRun) -> AgentRun:
+        seen: Counter = Counter()
         messages = [{"role": "user", "content": f"Task:\n{prompt}\n\nStart by looking at the files."}]
         invalid = 0
         while True:
@@ -111,6 +133,13 @@ class MiniAgent:
             tool = action["tool"]
             # one agent step = one guard turn; the fingerprint drives loop detection
             ctx.guard.turn({"tool": tool, "args": args})
+            # stateful loop check: the same action from the same workspace state cannot make
+            # progress (catches A-B-A-B cycles that a short window misses)
+            key = (workspace_hash(ctx.workspace), json.dumps({"t": tool, "a": args}, sort_keys=True,
+                                                            default=str))
+            seen[key] += 1
+            if seen[key] >= MAX_SAME_STATE_ACTION:
+                raise RepeatTripped(f"'{tool}' repeated {seen[key]}x with no change to the workspace")
             run.tool_calls[tool] += 1
             if tool == "finish":
                 run.summary = str(args.get("summary", ""))
