@@ -86,3 +86,10 @@ Template:
 - AI wrote: all. I changed: _(fill in)_
 - AI mistakes: test expectations assumed the test's max_turns, but task.yaml budget overrides
   it (by design); caught by the failing test.
+- Local rerun after M2 (qwen2.5-coder:7b, oracle self-check 3/3 first). Partial metrics now show:
+  - py-003: the agent had already solved the task (hidden tests 4/4 at abort) but ran tests
+    22 more times and never called `finish` -> aborted:max_turns. Failure mode: "cannot tell
+    it is done". Candidate fix for config B: tell the agent to finish once tests pass.
+  - py-002: read the same file twice and stopped after 4 turns with no edit (0/16).
+  - py-001: 1 write, missed R4. Calibration: 12 test runs, never finished.
+  - Input tokens per task: 3k to 50k; a long unfinished loop costs ~15x a quick answer.
