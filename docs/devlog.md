@@ -73,3 +73,16 @@ Template:
     A requirement-understanding failure, visible per requirement.
   - py-002: stopped by repeat_action after 4 turns; py-003 and calibration: max_turns.
   - Guard stops currently lose the agent's metrics (tool calls, diff) -> M2 fix.
+
+## 2026-12-12 [verify] M2 runaway protection
+- Done: guard stops keep partial metrics (tool calls, tokens, diff, hidden-test score at
+  abort) and are recorded as `aborted:<reason>` (timeout | max_turns | budget | repeat_action);
+  new stateful loop check: the same action from the same workspace state 3x -> repeat_action
+  (catches cycles longer than the sliding repeat window); report lists abort reasons;
+  per-item cost recorded. Core: a track may report guard_stop itself.
+- Tests: keeps-failing agent aborted at max_turns with metrics; A-B-C cycle caught by the
+  state check where the window check misses it; item budget abort with recorded cost.
+- Known limit: cost is charged after each call, so an item can overshoot its cap by one call.
+- AI wrote: all. I changed: _(fill in)_
+- AI mistakes: test expectations assumed the test's max_turns, but task.yaml budget overrides
+  it (by design); caught by the failing test.

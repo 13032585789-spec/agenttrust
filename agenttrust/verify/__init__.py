@@ -14,10 +14,11 @@ from __future__ import annotations
 import shutil
 from collections import Counter, defaultdict
 
+from agenttrust.core.guards import GuardTripped
 from agenttrust.core.runner import Context, Outcome
 from agenttrust.core.tasks import Item
 
-from .adapters import get_adapter
+from .adapters import AgentRun, get_adapter
 from .static import diff_stats
 from .unit import run_hidden_tests
 
@@ -40,7 +41,12 @@ class VerifyTrack:
             shutil.copytree(starter, ctx.workspace, dirs_exist_ok=True)
 
         agent = get_adapter(ctx.options.get("agent", "mini"))
-        run = agent.solve(item.data["prompt"], ctx, task_dir)
+        aborted: GuardTripped | None = None
+        try:
+            run = agent.solve(item.data["prompt"], ctx, task_dir)
+        except GuardTripped as g:
+            # still measure what the agent left behind, then report the abort
+            aborted, run = g, getattr(g, "agent_run", None) or AgentRun(stop_reason=f"aborted:{g.reason}")
 
         unit = run_hidden_tests(ctx.workspace, task_dir / "hidden_tests",
                                 timeout_s=float(item.data.get("test_timeout_s", 60)))
@@ -63,6 +69,11 @@ class VerifyTrack:
                              if c.outcome != "passed"][:10],
             **(diff.as_metrics() if diff else {}),
         }
+        metrics["cost_eur"] = round(ctx.guard.cost_eur, 6)
+        if aborted is not None:
+            metrics["guard"] = aborted.reason
+            metrics["tests_at_abort"] = f"{unit.passed}/{unit.total}"
+            return Outcome("guard_stop", metrics, reason=f"aborted:{aborted.reason}: {aborted}")
         if unit.collection_error:
             return Outcome("fail", metrics, reason=f"tests_error: {unit.collection_error[:150]}")
         if unit.all_passed:
@@ -71,7 +82,7 @@ class VerifyTrack:
         reason = f"tests_failed: {unit.passed}/{unit.total} passed"
         if failed_reqs:
             reason += f", unmet {','.join(failed_reqs)}"
-        if run.stop_reason not in ("finished", "oracle", "noop"):
+        if run.stop_reason not in ("finished", "oracle", "noop"):  # e.g. invalid_output
             reason += f"; agent stopped: {run.stop_reason}"
         return Outcome("fail", metrics, reason=reason)
 
@@ -91,6 +102,9 @@ class VerifyTrack:
             out[f"pass rate · {t}"] = f"{c['pass']}/{c['pass'] + c['fail']}"
         if calib_n:
             out["must-fail judged fail"] = f"{calib_ok}/{calib_n}"
+        aborts = Counter(r.metrics.get("guard", "?") for r in results if r.verdict == "guard_stop")
+        if aborts:
+            out["aborted"] = ", ".join(f"{k} {v}" for k, v in sorted(aborts.items()))
         turns = [r.metrics.get("turns", 0) for r in results]
         if turns:
             out["avg turns"] = f"{sum(turns) / len(turns):.1f}"

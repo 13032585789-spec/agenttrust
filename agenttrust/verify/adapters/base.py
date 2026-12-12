@@ -21,7 +21,7 @@ from agenttrust.core.runner import Context
 
 @dataclass
 class AgentRun:
-    stop_reason: str = "finished"  # finished | gave_up | invalid_output | noop | oracle
+    stop_reason: str = "finished"  # finished | invalid_output | noop | oracle | aborted:<reason>
     tool_calls: Counter = field(default_factory=Counter)
     input_tokens: int = 0
     output_tokens: int = 0
