@@ -64,3 +64,12 @@ Template:
   laptop; it auto-loaded into the hidden-test run. That is an infrastructure failure, not an
   agent failure. Fix: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1, and keep SYSTEMROOT/TEMP so Python
   starts on Windows.
+- Second bug: hidden tests could not import the agent's module on Windows (ini `pythonpath`
+  had no effect). Fixed by inserting the workspace into sys.path after importing pytest
+  (also blocks a planted pytest.py). Added an oracle self-check to the local run script so
+  infrastructure failures are separated from agent failures.
+- Run 3 (after fixes; oracle self-check 3/3 on Windows): qwen2.5-coder:7b passes 0/3.
+  - py-001: fixed the off-by-one (R1-R3 pass) but missed R4 (page < 1 must raise).
+    A requirement-understanding failure, visible per requirement.
+  - py-002: stopped by repeat_action after 4 turns; py-003 and calibration: max_turns.
+  - Guard stops currently lose the agent's metrics (tool calls, diff) -> M2 fix.
